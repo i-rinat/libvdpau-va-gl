@@ -471,16 +471,15 @@ Resource::~Resource()
             glDeleteTextures(1, &watermark_tex_id);
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
             destroy_shaders();
+
+            const auto gl_error = glGetError();
+            if (gl_error != GL_NO_ERROR)
+                traceError("Device::Resource::~Resource(): gl error %d\n", gl_error);
         }
 
-        {
-            GLXLockGuard guard;
-            glXMakeCurrent(dpy.get(), None, nullptr);
-        }
-
-        const auto gl_error = glGetError();
-        if (gl_error != GL_NO_ERROR)
-            traceError("Device::Resource::~Resource(): gl error %d\n", gl_error);
+        // The guard above has already restored the context of the hosting application,
+        // and it must stay current; release only a context owned by this library.
+        GLXReleaseOwnCurrentContext(dpy.get());
 
     } catch (...) {
         traceError("Device::Resource::~Resource(): caught exception\n");
