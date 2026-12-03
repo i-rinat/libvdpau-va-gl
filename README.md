@@ -36,6 +36,9 @@ Commands above should work for any Debian-based distro. Fedora names packages in
 different way, so package installation step will look like:
 `sudo yum install cmake libva-devel mesa-libGL-devel`.
 
+openSUSE names packages in a different way as well, so package installation step
+will look like: `sudo zypper install cmake libva-devel Mesa-libGL-devel`.
+
 Run time configuration
 ======================
 Besides `VDPAU_DRIVER` variable which selects which driver to use there are other
