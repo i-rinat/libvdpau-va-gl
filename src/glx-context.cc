@@ -52,6 +52,23 @@ XVisualInfo            *g_root_vi;
 
 int             x11_error_code = 0;
 
+// Must be called with g_glc_mutex held.
+bool
+is_own_context(GLXContext ctx)
+{
+    if (ctx == nullptr)
+        return false;
+
+    if (ctx == g_root_glc)
+        return true;
+
+    for (const auto &it: g_glc_map)
+        if (it.second.get() == ctx)
+            return true;
+
+    return false;
+}
+
 } // anonymouse namespace
 
 namespace vdp {
@@ -156,6 +173,18 @@ GLXLockGuard::~GLXLockGuard()
     g_glc_mutex.unlock();
 }
 
+bool
+GLXReleaseOwnCurrentContext(Display *dpy)
+{
+    std::unique_lock<decltype(g_glc_mutex)> lock{g_glc_mutex};
+
+    if (!is_own_context(glXGetCurrentContext()))
+        return false;
+
+    glXMakeCurrent(dpy, None, nullptr);
+    return true;
+}
+
 GLXGlobalContext::GLXGlobalContext(Display *dpy, int screen)
     : dpy_{dpy}
 {
@@ -187,9 +216,15 @@ GLXGlobalContext::~GLXGlobalContext()
 
         if (g_root_glc_refcnt <= 0) {
             // destroying global GL context
-            glXMakeCurrent(dpy_, None, nullptr);
+            //
+            // Only detach a context which belongs to this library. GLXThreadLocalContext
+            // guards have already restored the context which was current before this
+            // library was called, and it must stay current.
+            GLXReleaseOwnCurrentContext(dpy_);
             glXDestroyContext(dpy_, g_root_glc);
             XFree(g_root_vi);
+            g_root_glc = nullptr;
+            g_root_vi = nullptr;
 
             // destroying all per-thread GL contexts
             g_glc_map.clear();

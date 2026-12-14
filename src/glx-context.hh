@@ -116,6 +116,17 @@ private:
     Display    *dpy_;
 };
 
+// Release the current GLX context, but only if it is a context created by this
+// library (the root context or one of the per-thread contexts). A context which
+// belongs to the hosting application (for example, Qt Quick keeps its own context
+// current on the GUI thread) is left untouched: releasing it behind the
+// application's back leaves it without a current context while it still believes
+// it has one.
+//
+// Returns true if a context was released.
+bool
+GLXReleaseOwnCurrentContext(Display *dpy);
+
 } // namespace vdp
 
 void
